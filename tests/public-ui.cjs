@@ -112,6 +112,8 @@ const root = path.resolve(__dirname, '..'),
     await p.waitForSelector('#nav');
     assert.equal(await p.evaluate(() => S.goals[0].name), 'Reserva de emergência');
     checks.push('Bloqueio e reabertura preservam apenas os dados sintéticos do teste');
+    checks.push(...(await require('./expense-deletion.cjs')(p)));
+    checks.push(...(await require('./field-validation.cjs')(p)));
     assert.deepEqual(errors, []);
     fs.mkdirSync(path.join(root, 'test-results'), { recursive: true });
     fs.writeFileSync(

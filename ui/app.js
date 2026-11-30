@@ -204,7 +204,7 @@ function templates() {
         .filter((t) => !t.expenseDeleted)
         .map(
           (t) =>
-            `<div class="item"><span class="name">${esc(t.name)}<small>${esc(t.category)} ${t.recurring ? '· Recorrente · ' + esc(t.start || '') + ' a ' + esc(t.end || 'sem fim') : ''}</small></span><b>${money(t.value)}</b><button class="icon" onclick="templateForm('${t.id}')">✎</button><button class="icon" onclick="removeExpenseCatalog('${t.id}')">×</button></div>`
+            `<div class="item"><span class="name">${esc(t.name)}<small>${esc(t.category)} ${t.recurring ? '· Recorrente · ' + esc(t.start || '') + ' a ' + esc(t.end || 'sem fim') : ''}</small></span><b>${money(t.value)}</b><button class="icon" onclick="templateForm('${t.id}')">✎</button><button class="icon" title="Excluir do cadastro padrão" aria-label="Excluir cadastro ${esc(t.name)}" onclick="removeExpenseCatalog('${t.id}')">🗑</button></div>`
         )
         .join('') ||
       blank(
@@ -228,7 +228,7 @@ function goalStats(g) {
     open,
     available: done - spent,
     after: done - spent - open,
-    percent: (done / g.target) * 100,
+    percent: g.target > 0 ? (done / g.target) * 100 : 0,
   };
 }
 function redistribute(g) {
@@ -355,6 +355,7 @@ function parseDate(v, mode) {
   v = String(v || '').trim();
   if (!v) return '';
   if (mode === 'month') {
+    if (!/^(?:\d{4}-\d{2}|\d{2}\/\d{4}|\d{6})$/.test(v)) return null;
     let m = v.match(/^(\d{4})-(\d{2})$/),
       d = v.replace(/\D/g, '');
     let year = m ? +m[1] : d.length === 6 ? +d.slice(2) : 0,
@@ -363,6 +364,7 @@ function parseDate(v, mode) {
       ? `${year}-${String(mon).padStart(2, '0')}`
       : null;
   }
+  if (!/^(?:\d{4}-\d{2}-\d{2}|\d{2}\/\d{2}\/\d{4}|\d{8})$/.test(v)) return null;
   let m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/),
     d = v.replace(/\D/g, '');
   let y = m ? +m[1] : d.length === 8 ? +d.slice(4) : 0,
@@ -396,12 +398,13 @@ function dateCommit(input) {
   let iso = parseDate(input.value, input.dataset.date);
   if (iso === null) {
     input.setCustomValidity(
-      'Informe uma data válida no formato ' +
+      'Data inválida. Informe no formato ' +
         (input.dataset.date === 'month' ? 'MM/AAAA.' : 'DD/MM/AAAA.')
     );
+    showFieldError(input, input.validationMessage);
     return false;
   }
-  input.setCustomValidity('');
+  showFieldError(input, '');
   input.value = input.dataset.date === 'month' ? fmtMonth(iso) : iso ? fmtDate(iso) : '';
   let role = input.dataset.role;
   if (iso && role) {
@@ -517,9 +520,10 @@ function field(label, name, value = '', type = 'text', extra = '') {
 }
 function modal(title, body, submit, label = 'Salvar') {
   $('#modal').innerHTML =
-    `<h2>${title}</h2><form id="form">${body}<div class="actions"><button type="button" onclick="closeModal()">Cancelar</button><button class="primary">${label}</button></div></form>`;
+    `<h2>${esc(title)}</h2><form id="form">${body}<div class="actions"><button type="button" onclick="closeModal()">Cancelar</button><button class="primary">${esc(label)}</button></div></form>`;
   $('#form').onsubmit = async (e) => {
     e.preventDefault();
+    showFormError('');
     let button = e.submitter;
     try {
       let f = Object.fromEntries(new FormData(e.target));
@@ -533,7 +537,7 @@ function modal(title, body, submit, label = 'Salvar') {
       await submit(f);
       if (document.querySelector('#form') === e.target) closeModal();
     } catch (err) {
-      notify(err.message);
+      showFormError(err.message);
     } finally {
       if (button) button.disabled = false;
     }
@@ -560,7 +564,7 @@ function salaries() {
         .filter((s) => !s.end || s.end >= today().slice(0, 7))
         .map(
           (s) =>
-            `<div class="card"><div class="row"><h3 class="spacer">${esc(s.name)}</h3><button class="icon" title="Editar entrada fixa" onclick="salaryForm('${s.id}')">✎</button></div><div class="salary-total">${money(sum(s.parts))}<small>/ mês</small></div><p>Vigência: ${fmtMonth(s.start)}${s.end ? ' a ' + fmtMonth(s.end) : ' em diante'}</p>${s.parts.map((p) => `<div class="item"><span class="name">Dia ${String(p.day).padStart(2, '0')}<small>Ciclo de recebimento</small></span><b>${money(p.value)}</b></div>`).join('')}<div class="row section"><button onclick="endSalary('${s.id}')">Encerrar recorrência</button></div></div>`
+            `<div class="card"><div class="row"><h3 class="spacer">${esc(s.name)}</h3><button class="icon" title="Editar entrada fixa" onclick="salaryForm('${s.id}')">✎</button></div><div class="salary-total">${money(sum(s.parts))}<small>/ mês</small></div><p>Vigência: ${fmtMonth(s.start)}${s.end ? ' a ' + fmtMonth(s.end) : ' em diante'}</p>${s.parts.map((p) => `<div class="item"><span class="name">Dia ${esc(String(p.day).padStart(2, '0'))}<small>Ciclo de recebimento</small></span><b>${money(p.value)}</b></div>`).join('')}<div class="row section"><button onclick="endSalary('${s.id}')">Encerrar recorrência</button></div></div>`
         )
         .join('') ||
       blank('Cadastre uma entrada fixa e distribua o valor pelos dias de recebimento.')
@@ -578,7 +582,7 @@ function salaries() {
   );
 }
 function salaryPartRow(i, p = {}) {
-  return `<div class="salary-part" data-part-id="${p.id || uid()}"><div><label>Dia do recebimento</label><input aria-label="Dia do recebimento ${i + 1}" type="number" name="day${i}" min="1" max="31" value="${p.day || ''}" required></div><div><label>Valor da parcela</label><input aria-label="Valor da parcela ${i + 1}" type="number" name="part${i}" min="0.01" step="0.01" value="${p.value || ''}" required></div><button type="button" class="icon" aria-label="Remover parcela" onclick="this.closest('.salary-part').remove()">×</button></div>`;
+  return `<div class="salary-part" data-part-id="${esc(p.id || uid())}"><div><label>Dia do recebimento</label><input aria-label="Dia do recebimento ${i + 1}" type="number" name="day${i}" min="1" max="31" value="${esc(p.day || '')}" required></div><div><label>Valor da parcela</label><input aria-label="Valor da parcela ${i + 1}" type="number" name="part${i}" min="0.01" step="0.01" value="${esc(p.value || '')}" required></div><button type="button" class="icon" aria-label="Remover parcela" onclick="this.closest('.salary-part').remove()">×</button></div>`;
 }
 function salaryForm(id) {
   let s = (S.incomeSchedules || []).find((s) => s.id === id),
@@ -644,7 +648,10 @@ function addSalaryPart() {
 function splitSalary() {
   let rows = [...document.querySelectorAll('#salary-parts .salary-part')],
     cents = Math.round(+$('#field-total').value * 100);
-  if (!rows.length || !cents) return notify('Informe o valor mensal e os dias de recebimento.');
+  if (!rows.length || !Number.isSafeInteger(cents) || cents < rows.length)
+    return showFormError(
+      'Informe um valor positivo e ao menos um dia. Cada parcela precisa ter no mínimo R$ 0,01.'
+    );
   rows.forEach(
     (r, i) =>
       (r.querySelector('[name^=part]').value = (
@@ -901,7 +908,7 @@ function goalPosition(g, asOf = today()) {
     after: roundMoney(available - committed),
     plannedExpenses: roundMoney(sum(ws)),
     budgetRemaining: roundMoney(g.target - sum(ws)),
-    percent: (received / g.target) * 100,
+    percent: g.target > 0 ? (received / g.target) * 100 : 0,
   };
 }
 function goalLedger(g, asOf) {
@@ -1120,7 +1127,7 @@ const CARD_THEMES = {
   teal: { label: 'Petróleo · Horizon', colors: ['#173d54', '#087e80'], ink: '#ffffff' },
 };
 function themeKey(c) {
-  if (CARD_THEMES[c.theme]) return c.theme;
+  if (Object.hasOwn(CARD_THEMES, c.theme)) return c.theme;
   let n = (c.name || '').toLowerCase();
   return n.includes('nubank')
     ? 'purple'
@@ -1191,7 +1198,7 @@ function cards() {
           let info = invoiceInfo(c, month),
             look = cardLook(c),
             credit = cardCredit(c, month);
-          return `<div class="card" data-card-id="${c.id}"><div class="credit card themed-credit" style="background:${look.background};color:${look.ink}"><div class="row"><h3 class="spacer">${esc(c.name)}</h3><button class="icon" title="Editar cartão e cor" style="color:inherit" onclick="cardForm('${c.id}')">✎</button></div><small>FATURA · ${fmtMonth(month)}</small><h2>${money(info.used)}</h2><p style="color:inherit;opacity:.9">Limite ${money(c.limit)} · Disponível <b data-credit="available">${money(credit.available)}</b></p><p style="color:inherit;opacity:.9">Limite usado em aberto <b data-credit="committed">${money(credit.committed)}</b></p><progress aria-label="Crédito comprometido" max="${Math.max(1, c.limit)}" value="${Math.min(credit.committed, Math.max(1, c.limit))}" style="accent-color:${look.ink}"></progress>${credit.exceeded ? `<p style="color:inherit;font-weight:700">Limite excedido em ${money(credit.exceeded)}</p>` : ''}${credit.undated ? '<p style="color:inherit">Há compras sem competência; ajuste as datas para registrar o pagamento.</p>' : ''}<small class="card-dates">${c.close && c.due ? 'Fechamento: dia ' + c.close + ' · Vencimento: dia ' + c.due : c.planningDay ? 'Ciclo do planejamento: dia ' + c.planningDay : 'Defina o fechamento e o vencimento pelo lápis.'}</small></div>${cardCreditDetails(c, month, credit)}${info.budget ? `<div class="notice">${c.migratedML ? 'Valor previsto' : 'Orçamento mensal'}: <b>${money(info.budget.value)}</b> · ${fmtDate(info.budget.date)}<div style="margin-top:8px"><button onclick="invoiceBudgetForm('${c.id}','${month}')">✎ Editar orçamento</button></div></div>` : ''}${info.ps.length ? `<div class="row section"><button data-card-payment="${c.id}" onclick="toggleCardPayment('${c.id}','${month}')">${(c.paid || []).includes(month) ? 'Reabrir fatura paga' : 'Marcar fatura como paga'}</button><small class="muted">${(c.paid || []).includes(month) ? 'Pagamento confirmado' : 'Fatura em aberto'}</small></div>` : ''}<div class="row section card-toolbar"><button class="primary" onclick="purchaseForm(null,'${c.id}')">+ Compra</button><button onclick="copyCardMonth('${c.id}')">⧉ Copiar mês anterior</button><button class="icon" title="Excluir cartão" onclick="deleteCard('${c.id}')">×</button></div>${info.ps.map((p) => `<div class="item"><span class="name">${esc(p.name)}<small>${esc(purchaseCaption(p))}</small></span><b>${money(p.value)}</b><button class="icon" title="Editar compra" onclick="purchaseForm('${p.id}')">✎</button><button class="icon" title="Excluir compra" onclick="removePurchase('${p.id}')">×</button></div>`).join('') || blank('Nenhuma compra nesta competência.<br>Este cartão não aparece nas saídas do planejamento.')}</div>`;
+          return `<div class="card" data-card-id="${c.id}"><div class="credit card themed-credit" style="background:${look.background};color:${look.ink}"><div class="row"><h3 class="spacer">${esc(c.name)}</h3><button class="icon" title="Editar cartão e cor" style="color:inherit" onclick="cardForm('${c.id}')">✎</button></div><small>FATURA · ${fmtMonth(month)}</small><h2>${money(info.used)}</h2><p style="color:inherit;opacity:.9">Limite ${money(c.limit)} · Disponível <b data-credit="available">${money(credit.available)}</b></p><p style="color:inherit;opacity:.9">Limite usado em aberto <b data-credit="committed">${money(credit.committed)}</b></p><progress aria-label="Crédito comprometido" max="${Math.max(1, c.limit)}" value="${Math.min(credit.committed, Math.max(1, c.limit))}" style="accent-color:${look.ink}"></progress>${credit.exceeded ? `<p style="color:inherit;font-weight:700">Limite excedido em ${money(credit.exceeded)}</p>` : ''}${credit.undated ? '<p style="color:inherit">Há compras sem competência; ajuste as datas para registrar o pagamento.</p>' : ''}<small class="card-dates">${c.close && c.due ? 'Fechamento: dia ' + esc(c.close) + ' · Vencimento: dia ' + esc(c.due) : c.planningDay ? 'Ciclo do planejamento: dia ' + esc(c.planningDay) : 'Defina o fechamento e o vencimento pelo lápis.'}</small></div>${cardCreditDetails(c, month, credit)}${info.budget ? `<div class="notice">${c.migratedML ? 'Valor previsto' : 'Orçamento mensal'}: <b>${money(info.budget.value)}</b> · ${fmtDate(info.budget.date)}<div style="margin-top:8px"><button onclick="invoiceBudgetForm('${c.id}','${month}')">✎ Editar orçamento</button></div></div>` : ''}${info.ps.length ? `<div class="row section"><button data-card-payment="${c.id}" onclick="toggleCardPayment('${c.id}','${month}')">${(c.paid || []).includes(month) ? 'Reabrir fatura paga' : 'Marcar fatura como paga'}</button><small class="muted">${(c.paid || []).includes(month) ? 'Pagamento confirmado' : 'Fatura em aberto'}</small></div>` : ''}<div class="row section card-toolbar"><button class="primary" onclick="purchaseForm(null,'${c.id}')">+ Compra</button><button onclick="copyCardMonth('${c.id}')">⧉ Copiar mês anterior</button><button class="icon" title="Excluir cartão" onclick="deleteCard('${c.id}')">×</button></div>${info.ps.map((p) => `<div class="item"><span class="name">${esc(p.name)}<small>${esc(purchaseCaption(p))}</small></span><b>${money(p.value)}</b><button class="icon" title="Editar compra" onclick="purchaseForm('${p.id}')">✎</button><button class="icon" title="Excluir compra" onclick="removePurchase('${p.id}')">×</button></div>`).join('') || blank('Nenhuma compra nesta competência.<br>Este cartão não aparece nas saídas do planejamento.')}</div>`;
         })
         .join('') || blank('Cadastre um cartão para acompanhar as faturas mensais.')
     }</div>`
@@ -1334,6 +1341,7 @@ function updateInstallmentPreview() {
   try {
     const n = Number(count.value),
       values = installmentAmounts(document.querySelector('#field-value').value, n);
+    preview.classList.remove('validation-error');
     preview.textContent =
       n +
       ' parcelas · ' +
@@ -1346,7 +1354,8 @@ function updateInstallmentPreview() {
       ' · Total ' +
       money(values.reduce((a, b) => a + b, 0));
   } catch (e) {
-    preview.textContent = 'Informe o valor total e a quantidade para visualizar as parcelas.';
+    preview.classList.add('validation-error');
+    preview.textContent = e.message;
   }
 }
 function purchaseForm(id, card) {
@@ -2132,60 +2141,6 @@ function copyMonth() {
   );
 }
 let expenseDeleteDraft = null;
-function startExpenseDelete(date = '', id = '', catalogId = '') {
-  const m = date ? date.slice(0, 7) : month,
-    defs = expenseSeries(),
-    rows = entries(m).filter(
-      (e) =>
-        e.kind === 'expense' &&
-        (catalogId
-          ? defs.some((s) => s.templateId === catalogId && s.key === e.expenseSeriesKey)
-          : id
-            ? e.id === id
-            : !date || e.date === date)
-    ),
-    ordinary = rows.filter((e) => !e.bill),
-    cards = rows.filter((e) => e.bill);
-  if (!rows.length && !catalogId) return notify('Não há despesas para excluir.');
-  expenseDeleteDraft = {
-    month: m,
-    date,
-    catalogId,
-    revision,
-    ordinary: ordinary.map((e) => e.id),
-    cards: cards.map((e) => e.bill),
-    series: catalogId
-      ? defs.filter((s) => s.templateId === catalogId)
-      : [
-          ...new Map(
-            ordinary
-              .filter((e) => e.expenseSeriesKey)
-              .map((e) => [e.expenseSeriesKey, defs.find((s) => s.key === e.expenseSeriesKey)])
-          ).values(),
-        ].filter(Boolean),
-    decisions: [],
-    index: 0,
-    includeCards: false,
-  };
-  modal(
-    id
-      ? 'Excluir despesa'
-      : 'Limpar despesas ' + (date ? 'do ciclo ' + fmtDate(date) : 'de ' + fmtMonth(m)),
-    `<p>${id ? 'Deseja excluir esta despesa?' : 'Deseja mesmo apagar as despesas ' + (date ? 'deste ciclo' : 'deste mês') + '?'}</p><p>${ordinary.length} despesas; ${cards.length} faturas. Entradas e aportes das metas não fazem parte desta limpeza.</p>` +
-      (cards.length
-        ? '<label><input type="checkbox" name="cards"> Excluir também as compras das faturas deste mês</label><p>Ao incluir cartões, as compras desta competência serão removidas e o crédito correspondente será liberado. Parcelas dos outros meses permanecem.</p>'
-        : '') +
-      (catalogId
-        ? '<p>Este cadastro é recorrente. O cadastro sai da biblioteca somente ao excluir todas as suas recorrências; excluir um mês ou período preserva a programação restante.</p>'
-        : '') +
-      '<p>Você escolherá o alcance de cada recorrência antes da confirmação final. Um backup criptografado será criado ao concluir.</p>',
-    async (f) => {
-      expenseDeleteDraft.includeCards = !!f.cards;
-      nextExpenseDeleteStep();
-    },
-    'Sim, continuar'
-  );
-}
 function expenseScopeChanged() {
   const period = $('#expense-delete-scope').value === 'period';
   $('#expense-delete-period').hidden = !period;
@@ -2193,54 +2148,6 @@ function expenseScopeChanged() {
     i.disabled = !period;
     i.required = period;
   });
-}
-function nextExpenseDeleteStep() {
-  const d = expenseDeleteDraft,
-    s = d.series[d.index];
-  if (s) {
-    modal(
-      'Despesa recorrente ' + (d.index + 1) + ' de ' + d.series.length,
-      `<h3>${esc(s.name)} · dia ${String(s.day).padStart(2, '0')}</h3><p>Esta é uma despesa recorrente. Qual alcance deseja para a exclusão?</p><label for="expense-delete-scope">Excluir</label><select id="expense-delete-scope" name="scope" onchange="expenseScopeChanged()"><option value="month">Somente ${fmtMonth(d.month)}</option><option value="all">Todas as recorrências, inclusive meses anteriores</option><option value="period">Um período de meses</option><option value="keep">Manter esta recorrência</option></select><div id="expense-delete-period" hidden>` +
-        field('De', 'from', d.month, 'month') +
-        field('Até', 'to', d.month, 'month') +
-        '</div><p>“Todas” também remove ocorrências pagas. A exclusão só será aplicada na confirmação final; cancelar preserva todas as despesas.</p>',
-      async (f) => {
-        if (f.scope === 'period' && (!f.from || !f.to || f.from > f.to))
-          throw Error('Selecione um período válido.');
-        d.decisions.push({
-          key: s.key,
-          name: s.name,
-          scope: f.scope,
-          from: f.scope === 'period' ? f.from : d.month,
-          to: f.scope === 'period' ? f.to : d.month,
-        });
-        d.index++;
-        nextExpenseDeleteStep();
-      },
-      'Continuar'
-    );
-    expenseScopeChanged();
-    return;
-  }
-  const oneOff = d.ordinary.filter(
-    (id) => !entries(d.month).find((e) => e.id === id)?.expenseSeriesKey
-  ).length;
-  modal(
-    'Revisar exclusão',
-    `<p>${oneOff} despesas avulsas serão removidas.</p>` +
-      d.decisions
-        .map(
-          (x) =>
-            `<p><b>${esc(x.name)}</b>: ${x.scope === 'keep' ? 'manter' : x.scope === 'all' ? 'excluir todas as recorrências' : x.scope === 'month' ? 'excluir ' + fmtMonth(d.month) : 'excluir de ' + fmtMonth(x.from) + ' a ' + fmtMonth(x.to)}</p>`
-        )
-        .join('') +
-      `<p>${d.includeCards ? d.cards.length + ' faturas terão suas compras removidas.' : 'As compras dos cartões serão preservadas.'}</p><p>Será salvo um backup criptografado antes da exclusão.</p>`,
-    async () => {
-      await commitExpenseDelete(d);
-      expenseDeleteDraft = null;
-    },
-    'Confirmar exclusão'
-  );
 }
 async function commitExpenseDelete(d) {
   if (revision !== d.revision) throw Error('Os dados mudaram. Cancele e revise a seleção.');
@@ -2316,28 +2223,6 @@ async function removePlanningEntry(id) {
   if (e.recurring) materializeIncome(e).excluded = true;
   else S.entries = S.entries.filter((x) => x.id !== id);
   await save();
-}
-function removeExpenseCatalog(id) {
-  const t = S.templates.find((t) => t.id === id);
-  if (t?.recurring) {
-    if (expenseSeries().some((s) => s.templateId === id)) return startExpenseDelete('', '', id);
-    return modal(
-      'Excluir cadastro recorrente',
-      `<p>Tem certeza que deseja excluir ${esc(t.name)}? Este cadastro não possui dia ou ocorrências vinculadas.</p><p>Será criado um backup criptografado.</p>`,
-      async () => {
-        const next = structuredClone(S),
-          model = next.templates.find((t) => t.id === id);
-        model.recurring = false;
-        model.expenseDeleted = true;
-        const r = await window.horizon.destructiveSave(next, revision);
-        S = next;
-        revision = r.revision;
-        render();
-      },
-      'Excluir cadastro'
-    );
-  }
-  return remove('templates', id);
 }
 // END expense recurrence feature
 

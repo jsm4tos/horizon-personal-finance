@@ -4,6 +4,9 @@ const fs = require('node:fs'),
 app.whenReady().then(() => {
   try {
     const results = require('./core.cjs').run();
+    const security = require('./security.cjs')();
+    results.checks.push(...security);
+    results.passed += security.length;
     fs.mkdirSync(path.join(__dirname, '../test-results'), { recursive: true });
     fs.writeFileSync(
       path.join(__dirname, '../test-results/crypto.json'),

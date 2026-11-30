@@ -3,6 +3,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const Database = require('better-sqlite3-multiple-ciphers');
+const { validateData } = require('./state-validation.cjs');
+const MAX_BACKUP_BYTES = 64 * 1024 * 1024;
 const KEYS = [
   'cycles',
   'entries',
@@ -15,22 +17,25 @@ const KEYS = [
   'categories',
 ];
 const empty = () =>
-  Object.fromEntries(
-    KEYS.map((k) => [
-      k,
-      k === 'categories'
-        ? [
-            'Moradia',
-            'Alimentação',
-            'Transporte',
-            'Educação',
-            'Saúde',
-            'Lazer',
-            'Assinaturas',
-            'Outros',
-          ]
-        : [],
-    ])
+  Object.assign(
+    { securitySchemaVersion: 2 },
+    Object.fromEntries(
+      KEYS.map((k) => [
+        k,
+        k === 'categories'
+          ? [
+              'Moradia',
+              'Alimentação',
+              'Transporte',
+              'Educação',
+              'Saúde',
+              'Lazer',
+              'Assinaturas',
+              'Outros',
+            ]
+          : [],
+      ])
+    )
   );
 function validate(state) {
   if (
@@ -64,7 +69,7 @@ function validate(state) {
     } else if (typeof v === 'number' && !Number.isFinite(v)) throw Error('Número inválido.');
   };
   inspect(state);
-  return JSON.parse(raw);
+  return validateData(JSON.parse(raw));
 }
 function passwordCheck(p) {
   if (typeof p !== 'string' || p.length < 12 || p.length > 256 || p.includes('\0'))
@@ -150,15 +155,17 @@ class Vault {
     return { state: validate(JSON.parse(row.data)), revision: revision(row.data) };
   }
   save(state, expected, withBackup = false) {
-    const next = JSON.stringify(validate(state)),
+    const validated = validate(state);
+    validated.securitySchemaVersion = 2;
+    const next = JSON.stringify(validated),
       db = this.requireOpen();
     return db.transaction(() => {
       const raw = db.prepare('SELECT data FROM app WHERE id=1').get().data;
       if (revision(raw) !== expected)
         throw Error('Os dados mudaram. Reabra a tela antes de salvar.');
       let backup;
-      if (withBackup) {
-        backup = 'antes-exclusao-' + Date.now() + '-' + crypto.randomUUID() + '.sqlite.enc';
+      if (withBackup || JSON.parse(raw).securitySchemaVersion !== 2) {
+        backup = (withBackup?'antes-exclusao-':'antes-atualizacao-seguranca-') + Date.now() + '-' + crypto.randomUUID() + '.sqlite.enc';
         this.backup(path.join(this.dir, backup));
       }
       db.prepare('UPDATE app SET data=? WHERE id=1').run(next);
@@ -193,6 +200,8 @@ class Vault {
     }
   }
   restore(source, password) {
+    if (fs.statSync(source).size > MAX_BACKUP_BYTES)
+      throw Error('Backup acima do limite de 64 MB. O cofre atual foi preservado.');
     const check = open(source, password, true);
     try {
       const row = check.prepare('SELECT data FROM app WHERE id=1').get();

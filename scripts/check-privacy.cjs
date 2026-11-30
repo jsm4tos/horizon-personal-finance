@@ -14,6 +14,12 @@ function inspect(file) {
     failures.push(rel + ': arquivo privado ou artefato de distribuição');
   if (/\.(?:cjs|js|html|css|json|md|yml|txt)$/i.test(file)) {
     const text = fs.readFileSync(file, 'utf8');
+    if (
+      /\b(?:sk-proj-[A-Za-z0-9_-]{20,}|sk_live_[A-Za-z0-9]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16})\b/.test(
+        text
+      )
+    )
+      failures.push(rel + ': possível credencial [valor ocultado]');
     if (/[A-Z]:[\\/]Users[\\/][^\s"'<>]+/i.test(text))
       failures.push(rel + ': caminho pessoal absoluto');
     if (
@@ -52,6 +58,50 @@ try {
       failures.push(rel + ': pasta indevida versionada');
   }
 } catch {}
+try {
+  const commits = cp
+    .execFileSync('git', ['rev-list', '--all'], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
+    .trim()
+    .split(/\r?\n/)
+    .filter(Boolean);
+  const pattern =
+    'sk-proj-[A-Za-z0-9_-]{20,}|sk_live_[A-Za-z0-9]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----';
+  for (const commit of commits) {
+    try {
+      const files = cp
+        .execFileSync('git', ['grep', '-l', '-I', '-E', pattern, commit, '--', '.'], {
+          cwd: root,
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'ignore'],
+        })
+        .trim();
+      if (files)
+        failures.push(
+          'Possível segredo no histórico ' + commit.slice(0, 7) + ' [valores ocultados]: ' + files
+        );
+    } catch (e) {
+      if (e.status !== 1) throw e;
+    }
+    const files = cp
+      .execFileSync('git', ['ls-tree', '-r', '--name-only', commit], {
+        cwd: root,
+        encoding: 'utf8',
+      })
+      .split(/\r?\n/);
+    for (const file of files)
+      if (/(^|\/)(\.env($|\.)|dados\/|backups\/)|\.(?:sqlite|sqlite3|db|enc|pem|key)$/.test(file))
+        failures.push('Arquivo privado no histórico ' + commit.slice(0, 7) + ': ' + file);
+  }
+} catch (e) {
+  if (e.status !== 128) {
+    console.error('Não foi possível concluir a inspeção do histórico local.');
+    process.exitCode = 1;
+  }
+}
 if (failures.length) {
   console.error(failures.join('\n'));
   process.exitCode = 1;

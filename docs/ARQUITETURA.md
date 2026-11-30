@@ -2,6 +2,8 @@
 
 O Horizon é um aplicativo Electron. A interface usa HTML, CSS e JavaScript; o processo principal concentra acesso a arquivos, diálogos e ao cofre.
 
+Em `ui/expense-deletion.js`, os rascunhos de exclusão coletam as decisões sobre recorrências antes da gravação única com backup. A exclusão do catálogo materializa as ocorrências que devem permanecer e encerra a programação sem apagar o planejamento. Esse arquivo é carregado antes de `app.js`.
+
 ```mermaid
 flowchart LR
     UI["Interface: ui/app.html e app.js"] --> Bridge["Ponte isolada: src/preload.cjs"]

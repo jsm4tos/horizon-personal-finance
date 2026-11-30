@@ -1,6 +1,6 @@
 {
   "name": "horizon-personal-finance",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Planejamento financeiro pessoal offline com cofre SQLite criptografado",
   "author": "João",

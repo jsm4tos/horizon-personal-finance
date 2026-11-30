@@ -1121,6 +1121,23 @@
     .graphite {
       color: #454b52;
     }
+    .field-error,
+    .form-error,
+    .validation-error {
+      color: #b32632 !important;
+      font-size: 12px;
+      display: block;
+      line-height: 1.5;
+      margin: 6px 0;
+    }
+    .field-error[hidden],
+    .form-error[hidden] {
+      display: none;
+    }
+    input[aria-invalid='true'] {
+      border-color: #b32632;
+      outline-color: #b32632;
+    }
   </style>
   <aside>
     <div class="brand">◈ Horizon<small>personal finance</small></div>
@@ -1131,5 +1148,7 @@
   <main id="app"></main>
   <dialog id="modal"></dialog>
   <div id="toast" hidden class="toast"></div>
+  <script src="field-validation.js"></script>
+  <script src="expense-deletion.js"></script>
   <script src="app.js"></script>
 </html>

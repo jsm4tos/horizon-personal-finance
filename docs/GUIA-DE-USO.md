@@ -2,6 +2,8 @@
 
 ## Primeiro acesso
 
+Datas inexistentes, números inválidos e quantidades incompatíveis com os cálculos mostram um aviso vermelho. Corrija o campo antes de salvar. Digitar somente números continua formatando a data, como `112026` para `11/2026`. Saldos negativos ou zerados continuam sendo exibidos normalmente.
+
 Extraia o download inteiro e abra Horizon.exe. Escolha uma senha de pelo menos 12 caracteres, confirme-a e marque o aviso de responsabilidade. A importação é opcional: sem selecionar arquivo, o cofre começa vazio.
 
 Não há conta online nem recuperação de senha. Para mudar de computador, exporte um backup criptografado e restaure com a senha correspondente.
@@ -23,6 +25,10 @@ Marque o checkbox quando receber ou pagar. Os totais distinguem previsão de val
 A distribuição por banco, no fim do ciclo, soma despesas e aportes e mostra quanto ainda está em aberto. Ela ajuda a planejar a separação do dinheiro, mas não consulta o saldo das contas.
 
 ## Recorrências
+
+Na Biblioteca de despesas, a lixeira exclui somente o cadastro padrão. Os lançamentos dos meses ficam preservados como despesas individuais; a programação deixa de gerar novas ocorrências. Para recorrências com fim definido, o período já programado é mantido. Sem fim definido, ficam os meses com lançamentos/ciclos registrados e a janela do planejamento selecionado (dois meses anteriores e dois seguintes). Projeções posteriores deixam de ser geradas.
+
+No Planejamento, a exclusão é independente da biblioteca: uma despesa avulsa pede uma confirmação. Se for recorrente, escolha o alcance na própria janela e confirme. Na limpeza de várias despesas, cada recorrência recebe sua escolha; cancelar antes da última decisão preserva a seleção inteira.
 
 Uma despesa mensal pode ter início e fim definidos. As próximas ocorrências aparecem no planejamento dentro da vigência.
 

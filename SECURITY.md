@@ -10,6 +10,10 @@ O banco utiliza SQLite3 Multiple Ciphers em modo SQLCipher, com AES-256, PBKDF2-
 
 ## Limites
 
+Na versão 1.0.1 atual, importações e gravações passam por validação de campos, datas, faixas numéricas, identificadores e parcelas. A primeira gravação de um cofre anterior à nova validação preserva uma cópia criptografada do arquivo antigo. A leitura, sozinha, não regrava o cofre. O arquivo de restauração tem limite de 64 MB antes da abertura.
+
+Os campos dinâmicos identificados na revisão e os títulos de formulários são escapados ao compor HTML. A interface ainda usa handlers inline; sua substituição completa por listeners, com remoção da permissão correspondente na CSP, continua como reforço adicional.
+
 - O cofre aberto mantém dados e material de chave na memória.
 - Um sistema comprometido pode capturar a senha ou ler a interface.
 - O app não tem auditoria independente, assinatura digital ou atualizador automático.

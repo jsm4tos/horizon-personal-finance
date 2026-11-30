@@ -12,7 +12,7 @@ Criei o Horizon a partir de uma necessidade do dia a dia: enxergar quanto entra,
 
 ## Quero usar
 
-Baixe o arquivo **Horizon-v1.0.0-windows-x64.zip** na seção **Releases** deste repositório, quando a versão estiver publicada.
+Baixe o arquivo **Horizon-v1.0.1-windows-x64.zip** na seção **Releases** deste repositório, quando a versão estiver publicada.
 
 1. Extraia o ZIP inteiro para uma pasta.
 2. Abra **Horizon.exe**. Não mova apenas o executável.
