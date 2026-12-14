@@ -2,7 +2,7 @@ let S,
   revision,
   page = 'Dashboard',
   month = new Date().toISOString().slice(0, 7),
-  rangeStart = month,
+  rangeStart,
   rangeEnd = month,
   goalTab = {};
 const $ = (s) => document.querySelector(s),
@@ -35,6 +35,8 @@ async function loadState() {
   const r = await window.horizon.read();
   S = r.state;
   revision = r.revision;
+  [rangeStart, rangeEnd] = resolvePeriod(S.chartPeriods?.dashboard, today().slice(0, 7));
+  goalChartPeriod = undefined;
 }
 async function save() {
   try {
@@ -136,8 +138,8 @@ function stats(m) {
     realIncome: sum(inc.filter((x) => x.paid)),
   };
 }
-function metric(label, v, sub = '', cls = '') {
-  return `<div class="card metric"><label>${label}</label><strong class="${cls}">${money(v)}</strong><small class="muted">${sub}</small></div>`;
+function metric(label, v, sub = '', cls = '', variant = '') {
+  return `<div class="card metric ${variant}"><label>${label}</label><strong class="${cls}">${money(v)}</strong>${[sub].flat().filter(Boolean).map(text => `<small class="metric-caption">${esc(text)}</small>`).join('')}</div>`;
 }
 function header(title, desc, actions = '') {
   return `<div class="top"><div><h1>${title}</h1><p style="margin:0">${desc}</p></div><div class="row">${actions}</div></div>`;
@@ -699,8 +701,10 @@ function render() {
     Despesas: templates,
     Configurações: settings,
   }[page]();
+  bindDismissibleNotices();
 }
 function dashboard() {
+  rangeStart ??= shift(rangeEnd, -11);
   let ms = [];
   for (let m = rangeStart; m <= rangeEnd && ms.length < 120; m = shift(m, 1)) ms.push(m);
   let st = ms.map(stats),
@@ -716,7 +720,7 @@ function dashboard() {
       'Indicadores consolidados de receitas, despesas e metas por competência.',
       '<span class="pill">● Você está offline e seguro</span>'
     ) +
-    `<div class="row card period-filter">${periodButtons(false)}<label for="start">De</label>${dateControl('', 'start', 'month', rangeStart)}<label for="end">até</label>${dateControl('', 'end', 'month', rangeEnd)}<button class="primary" onclick="calculate()">Calcular</button></div><div class="grid">${metric('Entradas previstas', total('income'), 'Recebidas: ' + money(total('realIncome')), 'positive')}${metric('Saídas previstas', total('out'), 'Pagas: ' + money(total('paid')), 'negative')}${metric('Destinado a metas', total('goals'), 'Aportes incluídos nas saídas')}${metric('Saldo previsto', total('balance'), 'Resultado consolidado do período', goalBalanceColor(total('balance')))}</div><div class="columns dashboard-columns"><div class="card chart-card"><h3>Entradas e saídas por mês</h3><div class="chart-legend"><span><i class="legend-in"></i>Entradas</span><span><i class="legend-out"></i>Saídas, incluindo aportes</span></div><div class="chart-scroll"><div class="finance-chart" style="min-width:${Math.max(300, ms.length * 68)}px">${st.map((s, i) => `<div class="chart-column"><div class="bar-pair"><div class="chart-bar incoming" style="height:${Math.round((s.income / max) * 190)}px" tabindex="0" data-tooltip="${esc(dashboardBarLabel('Entrada', ms[i], s.income))}" aria-label="Entradas ${fmtMonth(ms[i])}: ${money(s.income)}"></div><div class="chart-bar outgoing" style="height:${Math.round((s.out / max) * 190)}px" tabindex="0" data-tooltip="${esc(dashboardBarLabel('Saída', ms[i], s.out))}" aria-label="Saídas ${fmtMonth(ms[i])}: ${money(s.out)}"></div></div><small>${fmtMonth(ms[i])}</small></div>`).join('')}</div></div><small class="muted">Valores previstos no período selecionado. Passe sobre as barras para consultar os valores.</small></div><div class="card"><h3>Despesas por categoria</h3>${
+    `<div class="row card period-filter">${periodButtons(false)}<label for="start">De</label>${dateControl('', 'start', 'month', rangeStart)}<label for="end">até</label>${dateControl('', 'end', 'month', rangeEnd)}<button class="primary" onclick="calculate()">Calcular</button></div><div class="grid">${metric('Entradas previstas', total('income'), 'Recebidas: ' + money(total('realIncome')), 'positive')}${metric('Saídas previstas', total('out'), 'Pagas: ' + money(total('paid')), 'negative')}${metric('Destinado a metas', total('goals'), 'Aportes incluídos nas saídas')}${metric('Saldo previsto', total('balance'), 'Resultado consolidado do período', goalBalanceColor(total('balance')))}</div><div class="columns dashboard-columns"><div class="dashboard-flow"><div class="card chart-card"><h3>Entradas e saídas por mês</h3><div class="chart-legend"><span><i class="legend-in"></i>Entradas</span><span><i class="legend-out"></i>Saídas, incluindo aportes</span></div><div class="chart-scroll"><div class="finance-chart" style="min-width:${Math.max(300, ms.length * 68)}px">${st.map((s, i) => `<div class="chart-column"><div class="bar-pair"><div class="chart-bar incoming" style="height:${Math.round((s.income / max) * 190)}px" tabindex="0" data-tooltip="${esc(dashboardBarLabel('Entrada', ms[i], s.income))}" aria-label="Entradas ${fmtMonth(ms[i])}: ${money(s.income)}"></div><div class="chart-bar outgoing" style="height:${Math.round((s.out / max) * 190)}px" tabindex="0" data-tooltip="${esc(dashboardBarLabel('Saída', ms[i], s.out))}" aria-label="Saídas ${fmtMonth(ms[i])}: ${money(s.out)}"></div></div><small>${fmtMonth(ms[i])}</small></div>`).join('')}</div></div><small class="muted">Valores previstos no período selecionado. Passe sobre as barras para consultar os valores.</small></div>${dashboardGoals()}</div><div class="card"><h3>Despesas por categoria</h3>${
       Object.entries(cats)
         .sort((a, b) => b[1] - a[1])
         .map(
@@ -724,10 +728,10 @@ function dashboard() {
             `<div class="row"><span>${esc(k)}</span><b class="spacer" style="text-align:right">${money(v)}</b></div><div class="bar"><i style="width:${(v / Math.max(1, total('out'))) * 100}%"></i></div>`
         )
         .join('') || blank('Nenhum lançamento no período selecionado.')
-    }</div></div><h2 class="section">Acompanhamento de metas</h2><div class="cycles">${S.goals.map(goalCard).join('') || blank('Nenhuma meta cadastrada.')}</div>`
+    }</div></div>`
   );
 }
-function calculate() {
+async function calculate() {
   let a = parseDate($('#start').value, 'month'),
     b = parseDate($('#end').value, 'month');
   if (
@@ -739,7 +743,7 @@ function calculate() {
     return notify('Selecione um período válido de até 12 meses.');
   rangeStart = a;
   rangeEnd = b;
-  render();
+  await rememberPeriod(false, [a, b]);
 }
 function isCardExpense(x) {
   return (
@@ -957,7 +961,7 @@ function goalDetail(id) {
 }
 function goalWorkspace(g) {
   let tab = goalTab[g.id] || 'dashboard';
-  return `<div id="detail" class="section"><div class="top"><div><h2>${esc(g.name)}</h2><span class="muted">Objetivo ${money(g.target)} · ${fmtMonth(g.start)} a ${fmtMonth(g.end)}</span></div><div class="row"><button onclick="goalForm('${g.id}')">✎ Editar meta</button><button class="icon" title="Excluir meta" onclick="deleteGoal('${g.id}')">×</button></div></div><div class="tabs" role="tablist">${[
+  return `<div id="detail" class="section"><div class="top"><div><h2>${esc(g.name)}</h2><span class="muted">Objetivo ${money(g.target)} · ${fmtMonth(g.start)} a ${fmtMonth(g.end)}</span></div><div class="row goal-header-actions">${tab === 'dashboard' ? `<div class="goal-reference"><label for="goal-asof">Confirmado até</label>${dateControl('', 'goal-asof', 'day', goalAsOf, 'goalAsOf', true)}</div>` : ''}<button onclick="goalForm('${g.id}')">✎ Editar meta</button><button class="icon" title="Excluir meta" onclick="deleteGoal('${g.id}')">×</button></div></div><div class="tabs" role="tablist">${[
     ['dashboard', 'Dashboard'],
     ['contributions', 'Entradas'],
     ['withdrawals', 'Saídas'],
@@ -997,7 +1001,7 @@ function goalIncomeView(g) {
       'Nov',
       'Dez',
     ];
-  return `<div class="top section"><div><h3 style="margin-bottom:5px">Visão geral dos aportes</h3><span class="muted">${cs.length} aportes em ${months.length} meses · Cronograma completo da meta</span></div><button class="primary" onclick="contributionForm(null,'${g.id}')">+ Entrada</button></div><div class="grid">${metric('Total previsto', goalIncomeTotals(g).forecast, 'Confirmados + em aberto · Planejado original: ' + money(goalIncomeTotals(g).original), 'graphite')}${metric('Total em aberto', goalIncomeTotals(g).open, 'Aportes ainda não confirmados', 'graphite')}${metric('Total confirmado', goalIncomeTotals(g).confirmed, confirmed.length + ' de ' + cs.length + ' aportes realizados', 'positive')}${metric('Saldo atual da meta', goalPosition(g).available, 'Posição em ' + fmtDate(today()), goalBalanceColor(goalPosition(g).available))}</div><div class="card goal-contributions"><div class="table-scroll">${
+  return `<div class="top section"><div><h3 style="margin-bottom:5px">Visão geral dos aportes</h3><span class="muted">${cs.length} aportes em ${months.length} meses · Cronograma completo da meta</span></div><button class="primary" onclick="contributionForm(null,'${g.id}')">+ Entrada</button></div><div class="grid">${metric('Total previsto', goalIncomeTotals(g).forecast, ['Confirmados + em aberto', 'Planejado original: ' + money(goalIncomeTotals(g).original)], 'graphite')}${metric('Total em aberto', goalIncomeTotals(g).open, 'Aportes ainda não confirmados', 'graphite')}${metric('Total confirmado', goalIncomeTotals(g).confirmed, confirmed.length + ' de ' + cs.length + ' aportes realizados', 'positive')}${metric('Saldo atual da meta', goalPosition(g).available, 'Movimentações confirmadas até ' + fmtDate(today()), goalBalanceColor(goalPosition(g).available))}</div><div class="card goal-contributions"><div class="table-scroll">${
     cs.length
       ? `<table class="ledger contribution-table"><thead><tr><th>Confirmar</th><th>Data prevista</th><th>Aporte</th><th>Planejado</th><th>Realizado</th><th>Data realizada</th><th>Ações</th></tr></thead>${months
           .map((m) => {
@@ -1037,7 +1041,7 @@ function goalExpenseView(g) {
       'Nov',
       'Dez',
     ];
-  return `<div class="top section"><div><h3 style="margin-bottom:5px">Visão geral das saídas</h3><span class="muted">${all.length} saídas · Orçamento completo da meta, organizado por mês</span></div><button class="primary" onclick="withdrawalForm(null,'${g.id}')">+ Saída</button></div><div class="grid">${metric('Saídas planejadas', sum(all), 'Todas as saídas cadastradas', 'graphite')}${metric('Total em aberto', sum(all.filter((w) => !w.paid)), 'Saídas ainda não confirmadas', 'graphite')}${metric('Total confirmado', sum(all.filter((w) => w.paid)), 'Saídas confirmadas', 'negative')}${metric('Saldo atual da meta', position.available, 'Posição em ' + fmtDate(today()), goalBalanceColor(position.available))}</div><div class="card goal-contributions"><div class="table-scroll">${
+  return `<div class="top section"><div><h3 style="margin-bottom:5px">Visão geral das saídas</h3><span class="muted">${all.length} saídas · Orçamento completo da meta, organizado por mês</span></div><button class="primary" onclick="withdrawalForm(null,'${g.id}')">+ Saída</button></div><div class="grid">${metric('Saídas planejadas', sum(all), 'Todas as saídas cadastradas', 'graphite')}${metric('Total em aberto', sum(all.filter((w) => !w.paid)), 'Saídas ainda não confirmadas', 'graphite')}${metric('Total confirmado', sum(all.filter((w) => w.paid)), 'Saídas confirmadas', 'negative')}${metric('Saldo atual da meta', position.available, 'Movimentações confirmadas até ' + fmtDate(today()), goalBalanceColor(position.available))}</div><div class="card goal-contributions"><div class="table-scroll">${
     all.length
       ? `<table class="ledger contribution-table"><thead><tr><th>Confirmar</th><th>Data prevista</th><th>Descrição</th><th>Planejado</th><th>Realizado</th><th>Data realizada</th><th>Ações</th></tr></thead>${groups
           .map((m) => {
@@ -1209,15 +1213,7 @@ function cardForm(id) {
     field('Nome', 'name', c.name || '', 'text', 'required') +
       amount('Limite', 'limit', c.limit || '') +
       bankField(id ? (c.bankId ?? '') : undefined, 'Banco de pagamento da fatura') +
-      '<label for="card-theme">Cor do cartão · gradiente</label><select id="card-theme" name="theme" onchange="applyCardTheme()">' +
-      Object.entries(availableCardThemes()).sort((a, b) => a[1].label.localeCompare(b[1].label, 'pt-BR'))
-        .map(
-          ([k, p]) =>
-            `<option value="${k}" ${(c.savedPalette || themeKey(c)) === k ? 'selected' : ''}>${esc(p.label)}</option>`
-        )
-        .join('') +
-      '</select>' +
-      field('Salvar gradiente com o nome (opcional)', 'paletteName') + `<div class="gradient-colors"><label>Cor inicial<input id="color-from" type="color" name="colorFrom" value="${look.colors[0]}" oninput="previewCardGradient()"></label><label>Cor final<input id="color-to" type="color" name="colorTo" value="${look.colors[1]}" oninput="previewCardGradient()"></label></div><div id="card-gradient-preview" class="gradient-preview" style="background:${look.background};color:${look.ink}">Horizon <small>Prévia do gradiente</small></div>` +
+      cardColorPicker(c, look) +
       field('Dia do fechamento (opcional)', 'close', c.close || '', 'number', 'min="1" max="31"') +
       field('Dia do vencimento (opcional)', 'due', c.due || '', 'number', 'min="1" max="31"') +
       field(
@@ -1232,7 +1228,7 @@ function cardForm(id) {
       if (!!f.close !== !!f.due)
         throw Error('Informe fechamento e vencimento juntos ou deixe ambos em branco.');
       if (
-        !Object.hasOwn(availableCardThemes(), f.theme) ||
+
         ![f.colorFrom, f.colorTo].every((x) => /^#[0-9a-f]{6}$/i.test(x))
       )
         throw Error('Selecione cores válidas.');
@@ -1246,7 +1242,7 @@ function cardForm(id) {
         due: f.due ? +f.due : null,
         planningDay: f.planningDay ? +f.planningDay : null,
         theme: Object.hasOwn(CARD_THEMES, f.theme) ? f.theme : 'teal',
-        savedPalette: saveCardPalette(f),
+        savedPalette: f.theme === 'current' ? (c.savedPalette || '') : f.theme,
         colors: [f.colorFrom, f.colorTo],
         ink: paletteInk([f.colorFrom, f.colorTo]),
       };
@@ -1257,13 +1253,13 @@ function cardForm(id) {
   );
 }
 function applyCardTheme() {
-  let p = CARD_THEMES[$('#card-theme').value];
+  const p = availableCardThemes()[$('#card-theme').value];
+  if (!p) return;
   $('#color-from').value = p.colors[0];
   $('#color-to').value = p.colors[1];
   previewCardGradient();
 }
 function previewCardGradient() {
-  let p = CARD_THEMES[$('#card-theme').value];
   $('#card-gradient-preview').style.background =
     `linear-gradient(130deg,${$('#color-from').value},${$('#color-to').value})`;
   $('#card-gradient-preview').style.color = paletteInk([$('#color-from').value, $('#color-to').value]);
@@ -2502,24 +2498,16 @@ function banksPanel() {
         (b) =>
           '<div class="item bank-setting-row"><span class="name">' +
           esc(b.name) +
-          (S.defaultBankId === b.id ? '<small>Padrão para novos lançamentos</small>' : '') +
+          (S.defaultBankId === b.id ? '<small>Banco padrão para novos lançamentos</small>' : '') +
           '</span>' +
           (S.defaultBankId !== b.id
-            ? '<button class="icon" aria-label="Definir ' +
+            ? '<button class="bank-action" aria-label="Definir ' +
               esc(b.name) +
               ' como padrão" onclick="setDefaultBank(\'' +
               b.id +
               '\')">Padrão</button>'
             : '') +
-          '<button class="icon" aria-label="Editar banco ' +
-          esc(b.name) +
-          '" onclick="bankForm(\'' +
-          b.id +
-          '\')">✎</button><button class="icon" aria-label="Arquivar banco ' +
-          esc(b.name) +
-          '" onclick="archiveBank(\'' +
-          b.id +
-          '\')">Arquivar</button></div>'
+          `<button class="bank-action" aria-label="Arquivar banco ${esc(b.name)}" onclick="archiveBank('${b.id}')">Arquivar</button><button class="icon bank-edit" aria-label="Editar banco ${esc(b.name)}" onclick="bankForm('${b.id}')">✎</button></div>`
       )
       .join('') ||
       '<p>Nenhum banco cadastrado.</p>') +
@@ -2637,38 +2625,28 @@ function availableCardThemes() {
     ['ice','Gelo',['#9dd3e8','#eff9fd']]
   ]) themes[key] = {label, colors, ink: paletteInk(colors)};
   for (const p of Array.isArray(S.cardPalettes) ? S.cardPalettes : []) {
-    if (p && /^palette-[a-z0-9-]+$/.test(p.id) && typeof p.name === 'string' && Array.isArray(p.colors) && p.colors.length === 2 && p.colors.every(c => /^#[0-9a-f]{6}$/i.test(c)))
+    if (p && (/^palette-[a-z0-9-]+$/.test(p.id) || Object.hasOwn(themes, p.id)) && typeof p.name === 'string' && Array.isArray(p.colors) && p.colors.length === 2 && p.colors.every(c => /^#[0-9a-f]{6}$/i.test(c)))
       themes[p.id] = {label: p.name, colors: p.colors, ink: paletteInk(p.colors)};
   }
+  for (const key of Array.isArray(S.hiddenCardPalettes) ? S.hiddenCardPalettes : []) delete themes[key];
   return themes;
-}
-function saveCardPalette(f) {
-  const name = (f.paletteName || '').trim();
-  if (!name) return Object.hasOwn(CARD_THEMES, f.theme) ? '' : f.theme;
-  if (name.length > 80) throw Error('Use até 80 caracteres no nome do tema.');
-  S.cardPalettes ??= [];
-  if (Object.values(availableCardThemes()).some(p => p.label.localeCompare(name, 'pt-BR', {sensitivity:'base'}) === 0))
-    throw Error('Já existe um tema com esse nome.');
-  const id = 'palette-' + uid();
-  S.cardPalettes.push({id, name, colors: [f.colorFrom, f.colorTo]});
-  return id;
 }
 let goalChartPeriod;
 function periodButtons(goal) {
   return [1, 3, 6, 12].map(n => `<button onclick="quickPeriod(${n},${goal})">${n} ${n === 1 ? 'mês' : 'meses'}</button>`).join('');
 }
-function quickPeriod(count, goal) {
+async function quickPeriod(count, goal) {
   const end = goal ? goalAsOf.slice(0, 7) : month;
   const start = shift(end, 1 - count);
   if (goal) goalChartPeriod = [start, end];
   else [rangeStart, rangeEnd] = [start, end];
-  render();
+  await rememberPeriod(goal, count);
 }
-function applyGoalPeriod() {
+async function applyGoalPeriod() {
   const a = parseDate($('#goal-chart-start').value, 'month'), b = parseDate($('#goal-chart-end').value, 'month');
   if (!a || !b || a > b || b > shift(a, 11)) return notify('Selecione um período válido de até 12 meses.');
   goalChartPeriod = [a,b];
-  render();
+  await rememberPeriod(true, [a, b]);
 }
 function goalOverview(g, position, contributions) {
   const confirmedAt = x => x.paid && effectiveDate(x) && effectiveDate(x) <= goalAsOf;
@@ -2678,27 +2656,204 @@ function goalOverview(g, position, contributions) {
   const projected = roundMoney(position.available + pendingIncome - pendingOut);
   const percent = Math.max(0, Math.min(100, position.percent));
   const endMonth = goalAsOf.slice(0,7);
-  const [start, end] = goalChartPeriod || [shift(endMonth,-11), endMonth];
+  const [start, end] = goalChartPeriod || resolvePeriod(S.chartPeriods?.goals, endMonth);
   const monthly = [];
   for (let m = start; m <= end && monthly.length < 12; m = shift(m, 1)) {
     const received = sum(contributions.filter(x => confirmedAt(x) && effectiveDate(x).startsWith(m)).map(x => ({value:x.actual})));
     const pending = sum(incoming.filter(x => (x.paid ? effectiveDate(x) : x.date)?.startsWith(m)).map(x => ({value:x.paid ? x.actual : x.value})));
-    monthly.push({m, received, pending});
+    const withdrawals = S.withdrawals.filter(x => x.goal === g.id);
+    const paid = sum(withdrawals.filter(x => confirmedAt(x) && effectiveDate(x).startsWith(m)));
+    const due = sum(withdrawals.filter(x => !confirmedAt(x) && (x.paid ? effectiveDate(x) : x.date)?.startsWith(m)));
+    monthly.push({m, received, pending, paid, due});
   }
-  const max = Math.max(1, ...monthly.flatMap(x => [x.received, x.pending]));
-  const bars = monthly.map(x => `<div class="chart-column"><div class="bar-pair">${[['Recebido',x.received,'incoming'],['A receber',x.pending,'pending']].map(([label,value,color]) =>
-    `<div class="chart-bar ${color}" style="height:${Math.max(2, value/max*160)}px" tabindex="0" data-tooltip="${esc(dashboardBarLabel(label,x.m,value))}"></div>`).join('')}</div><small>${fmtMonth(x.m)}</small></div>`).join('');
-  return `<div class="row section"><label for="goal-asof">Posição em</label>${dateControl('', 'goal-asof', 'day', goalAsOf, 'goalAsOf', true)}</div>
-  <div class="grid">${metric('Saldo disponível', position.available,'Posição em '+fmtDate(goalAsOf),goalBalanceColor(position.available))}
-    ${metric('Entradas recebidas',position.received,'Total previsto: '+money(position.received+pendingIncome),'positive').replace('</div>', '<small>A receber: '+money(pendingIncome)+'</small></div>')}
-    ${metric('Saídas pagas',position.spent,'Total previsto: '+money(position.spent+pendingOut),'negative').replace('</div>', '<small>A pagar: '+money(pendingOut)+'</small></div>')}
+  const series = [
+    ['received', 'Recebido', 'incoming'], ['pending', 'A receber', 'pending'],
+    ['paid', 'Pago', 'outgoing'], ['due', 'A pagar', 'due']
+  ].filter(([key]) => monthly.some(row => row[key] > 0));
+  const max = Math.max(1, ...monthly.flatMap(row => series.map(([key]) => row[key])));
+  const legend = series.map(([, label, color]) => `<span><i class="chart-bar ${color}"></i>${label}</span>`).join('');
+  const bars = monthly.map(row => `<div class="chart-column"><div class="bar-pair">${series.filter(([key]) => row[key] > 0).map(([key,label,color]) =>
+    `<div class="chart-bar ${color}" style="height:${Math.max(2, row[key]/max*160)}px" tabindex="0" data-tooltip="${esc(dashboardBarLabel(label,row.m,row[key]))}" aria-label="${esc(label+' '+fmtMonth(row.m)+': '+money(row[key]))}"></div>`).join('')}</div><small>${fmtMonth(row.m)}</small></div>`).join('');
+  return `
+  <div class="grid">${metric('Saldo disponível', position.available,'Recebido menos pago até a data de referência',goalBalanceColor(position.available),'available-metric')}
+    ${metric('Entradas recebidas',position.received,['Total previsto: '+money(position.received+pendingIncome), 'A receber: '+money(pendingIncome)],'positive')}
+    ${metric('Saídas pagas',position.spent,['Total previsto: '+money(position.spent+pendingOut), 'A pagar: '+money(pendingOut)],'negative')}
     ${metric('Saldo após todas as saídas',projected,'Saldo disponível + a receber − a pagar',goalBalanceColor(projected))}</div>
   <div class="columns"><div class="card"><h3>Progresso da meta</h3>
     <div class="goal-donut" style="--progress:${percent}%"><strong>${position.percent.toFixed(1)}%</strong></div>
     <p>Já aportado <b>${money(position.received)}</b></p><p>Falta <b>${money(Math.max(0,g.target-position.received))}</b></p>
     <p>Margem sobre o objetivo <b class="${goalBalanceColor(position.budgetRemaining)}">${money(position.budgetRemaining)}</b></p></div>
-    <div class="card chart-card"><h3>Entradas por mês</h3><div class="row section" style="flex-wrap:wrap">${periodButtons(true)}</div>
+    <div class="card chart-card"><h3>Entradas e saídas por mês</h3><div class="row section" style="flex-wrap:wrap">${periodButtons(true)}</div>
     <div class="row section" style="flex-wrap:wrap"><label for="goal-chart-start">De</label>${dateControl('', 'goal-chart-start', 'month', start)}<label for="goal-chart-end">Até</label>${dateControl('', 'goal-chart-end', 'month', end)}<button onclick="applyGoalPeriod()">Aplicar</button></div>
-    <div class="chart-legend"><span><i class="legend-in"></i>Recebido</span><span><i style="background:#6789ab"></i>A receber</span></div>
+    <div class="chart-legend">${legend}</div>
     <div class="chart-scroll"><div class="finance-chart" style="min-width:${monthly.length*62}px">${bars}</div></div></div></div>`;
+}
+
+
+function dashboardGoals() {
+  if (!S.goals.length) return '';
+  return `<div class="card"><h3>Metas</h3>${S.goals.map(g => {
+    const position = goalPosition(g);
+    return `<div class="item dashboard-goal-line"><button class="icon" onclick="goalDetail('${g.id}')">${esc(g.name)} →</button><progress aria-label="Progresso de ${esc(g.name)}" max="100" value="${Math.min(100,position.percent)}"></progress><b class="${goalBalanceColor(position.available)}">${money(position.available)}</b></div>`;
+  }).join('')}</div>`;
+}
+const dismissedNotices = new Set();
+function bindDismissibleNotices() {
+  document.querySelectorAll('#app .notice').forEach((notice, index) => {
+    if (notice.querySelector('button,input')) return;
+    const key = page + ':' + index;
+    try { if (sessionStorage.getItem('horizon-notice:' + key)) dismissedNotices.add(key); } catch {}
+    if (dismissedNotices.has(key)) { notice.hidden = true; return; }
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'icon notice-dismiss';
+    button.setAttribute('aria-label', 'Fechar aviso');
+    button.textContent = '×';
+    button.onclick = () => {
+      dismissedNotices.add(key);
+      notice.hidden = true;
+      try { sessionStorage.setItem('horizon-notice:' + key, '1'); } catch {}
+    };
+    notice.classList.add('dismissible-notice');
+    notice.append(button);
+  });
+}
+function cardColorPicker(c, look) {
+  return `<label>Cor do cartão</label><div id="card-gradient-preview" class="gradient-preview" style="background:${look.background};color:${look.ink}">Horizon</div>
+    <input type="hidden" id="card-theme" name="theme" value="${esc(c.savedPalette || 'current')}">
+    <input type="hidden" id="color-from" name="colorFrom" value="${look.colors[0]}">
+    <input type="hidden" id="color-to" name="colorTo" value="${look.colors[1]}">
+    <div class="palette-picker">
+      <button type="button" class="palette-trigger" aria-expanded="false" aria-controls="palette-options" onclick="togglePaletteOptions(this)"><span id="palette-trigger-label">Escolher cor do cartão</span></button>
+      <div class="palette-options" id="palette-options" hidden>
+        <div id="palette-list" class="palette-list"></div>
+        <div class="palette-footer"><button type="button" onclick="editPalette()">+ Adicionar predefinição</button></div>
+      </div>
+    </div>`;
+}
+function togglePaletteOptions(button) {
+  const panel = $('#palette-options');
+  panel.hidden = !panel.hidden;
+  button.setAttribute('aria-expanded', String(!panel.hidden));
+  if (!panel.hidden) drawPalettes();
+}
+function drawPalettes() {
+  const target = $('#palette-list');
+  if (!target) return;
+  const selected = $('#card-theme').value;
+  target.replaceChildren();
+  for (const [key, palette] of Object.entries(availableCardThemes()).sort((a,b) => a[1].label.localeCompare(b[1].label,'pt-BR'))) {
+    const row = document.createElement('div');
+    row.className = 'item';
+    const button = (text, label, fn) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.textContent = text;
+      el.setAttribute('aria-label', label);
+      el.onclick = fn;
+      row.append(el);
+      return el;
+    };
+    const pick = button(palette.label, 'Usar ' + palette.label, () => selectPalette(key));
+    pick.className = 'spacer';
+    pick.setAttribute('aria-pressed', key === selected);
+    const swatch = document.createElement('span');
+    swatch.className = 'palette-swatch';
+    swatch.style.background = `linear-gradient(130deg,${palette.colors.join(',')})`;
+    pick.prepend(swatch);
+    button('✎', 'Editar ' + palette.label, () => editPalette(key)).className = 'icon';
+    button('×', 'Excluir ' + palette.label, () => deletePalette(key)).className = 'icon';
+    target.append(row);
+  }
+  if (!target.children.length) target.textContent = 'Nenhuma predefinição salva.';
+}
+function selectPalette(key) {
+  const palette = availableCardThemes()[key];
+  if (!palette) return;
+  $('#card-theme').value = key;
+  [$('#color-from').value, $('#color-to').value] = palette.colors;
+  previewCardGradient();
+  $('#palette-trigger-label').textContent = palette.label;
+  if (!$('#palette-options').hidden) togglePaletteOptions($('.palette-trigger'));
+}
+let editingPalette;
+function editPalette(key) {
+  editingPalette = key;
+  const palette = availableCardThemes()[key];
+  $('#palette-name').value = palette?.label || '';
+  $('#palette-from').value = palette?.colors[0] || $('#color-from').value;
+  $('#palette-to').value = palette?.colors[1] || $('#color-to').value;
+  if (!$('#palette-options').hidden) togglePaletteOptions($('.palette-trigger'));
+  $('#palette-editor-title').textContent = key ? 'Editar predefinição' : 'Adicionar predefinição';
+  $('#palette-editor').showModal();
+  $('#palette-error').hidden = true;
+  $('#palette-name').focus();
+}
+async function commitPalette() {
+  const name = $('#palette-name').value.trim();
+  const error = $('#palette-error');
+  if (!name || Object.entries(availableCardThemes()).some(([key,p]) => key !== editingPalette && p.label.localeCompare(name,'pt-BR',{sensitivity:'base'}) === 0)) {
+    error.hidden = false;
+    error.textContent = name ? 'Já existe uma predefinição com esse nome.' : 'Informe o nome da predefinição.';
+    return;
+  }
+  const id = editingPalette || 'palette-' + uid();
+  const colors = [$('#palette-from').value, $('#palette-to').value];
+  S.cardPalettes = [...(S.cardPalettes || []).filter(p => p.id !== id), {id,name,colors}];
+  try {
+    await save();
+    $('#palette-editor').close();
+    if (!$('#card-theme')) return;
+    selectPalette(id);
+  } catch (e) { notify(e.message); }
+}
+async function deletePalette(key) {
+  const palette = availableCardThemes()[key];
+  if (!palette || !confirm('Excluir a predefinição "' + palette.label + '"? Os cartões mantêm suas cores.')) return;
+  S.cardPalettes = (S.cardPalettes || []).filter(p => p.id !== key);
+  if (!key.startsWith('palette-')) S.hiddenCardPalettes = [...new Set([...(S.hiddenCardPalettes || []), key])];
+  try {
+    await save();
+    if (!$('#card-theme')) return;
+    if ($('#card-theme').value === key) {
+      $('#card-theme').value = 'current';
+      $('#palette-trigger-label').textContent = 'Escolher cor do cartão';
+    }
+    drawPalettes();
+  } catch (e) { notify(e.message); }
+}
+
+document.addEventListener('click', event => {
+  const panel = $('#palette-options');
+  if (panel && !panel.hidden && !event.target.closest('.palette-picker')) togglePaletteOptions($('.palette-trigger'));
+});
+document.addEventListener('keydown', event => {
+  const panel = $('#palette-options');
+  if (event.key !== 'Escape' || !panel || panel.hidden || $('#palette-editor').open) return;
+  event.preventDefault();
+  const trigger = $('.palette-trigger');
+  togglePaletteOptions(trigger);
+  trigger.focus();
+});
+
+function resolvePeriod(preference, end) {
+  if (Array.isArray(preference) && preference.length === 2) {
+    const [from, to] = preference.map(value => typeof value === 'string' ? parseDate(value, 'month') : null);
+    if (from && to && from <= to && to <= shift(from, 11)) return [from, to];
+  }
+  const count = [1,3,6,12].includes(preference) ? preference : 12;
+  return [shift(end, 1 - count), end];
+}
+async function rememberPeriod(goal, preference) {
+  const key = goal ? 'goals' : 'dashboard';
+  const controls = document.querySelectorAll('.period-filter button,.chart-card button');
+  controls.forEach(button => { button.disabled = true; });
+  try {
+    S.chartPeriods = {...S.chartPeriods, [key]: preference};
+    await save();
+  } catch (error) {
+    notify(error.message);
+  } finally {
+    controls.forEach(button => { button.disabled = false; });
+  }
 }

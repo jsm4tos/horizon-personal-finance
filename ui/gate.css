@@ -180,3 +180,21 @@ summary {
     font-size: 32px;
   }
 }
+
+.access-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.access-pane .panel {
+  margin: auto 0;
+  align-self: start;
+}
+.password-reminder {
+  margin: 8px 0 0;
+}
+.lock-note {
+  padding: 0 clamp(35px, 6vw, 100px) 18px;
+  color: #657985;
+  line-height: 1.5;
+}

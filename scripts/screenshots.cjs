@@ -38,6 +38,12 @@ const fs = require('node:fs'),
       }, label);
       await p.screenshot({ path: path.join(root, 'docs/images', file + '.png'), fullPage: true });
     }
+    const assert = require('node:assert/strict');
+    await p.evaluate(() => { page = 'Dashboard'; rangeStart = undefined; rangeEnd = '2026-11'; render(); });
+    assert.equal(await p.locator('.chart-column').count(), 12);
+    await p.evaluate(() => { page = 'Metas'; render(); });
+    assert.equal(await p.locator('.goal-header-actions #goal-asof').count(), 1);
+    assert.equal(await p.locator('.metric-caption').filter({ hasText: /^A pagar:/ }).count(), 1);
     console.log('Imagens geradas com dados fictícios, sem abrir nenhum cofre real.');
   } finally {
     await browser.close();

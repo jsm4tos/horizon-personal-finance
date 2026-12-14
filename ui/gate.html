@@ -22,7 +22,7 @@
           <p>Seus dados permanecem neste computador</p>
         </div>
       </section>
-      <section class="panel">
+      <section class="access-pane"><div class="panel">
         <span class="badge">HORIZON CRIPTOGRAFADO</span>
         <h2 id="title">Abrir cofre</h2>
         <p id="description">Carregando configuração...</p>
@@ -52,7 +52,7 @@
             >
           </div>
           <button id="submit" class="primary">Desbloquear</button>
-        </form>
+        <p class="fine password-reminder">Guarde a senha em um local seguro.</p></form>
         <p id="message" role="status" aria-live="polite"></p>
         <details>
           <summary>Restaurar backup criptografado</summary>
@@ -69,10 +69,7 @@
           </button>
         </details>
         <p class="location" id="location"></p>
-        <p class="fine">
-          Bloqueio após 5 minutos sem interação, ao suspender ou bloquear o Windows. Guarde a senha
-          em um local seguro.
-        </p>
+        </div><footer class="fine lock-note">Bloqueio automático após 5 minutos sem interação, ao suspender ou bloquear o Windows.</footer>
       </section>
     </main>
     <script src="gate.js"></script>

@@ -114,25 +114,68 @@ const root = path.resolve(__dirname, '..'),
     checks.push('Bloqueio e reabertura preservam apenas os dados sintéticos do teste');
     checks.push(...(await require('./expense-deletion.cjs')(p)));
     checks.push(...(await require('./field-validation.cjs')(p)));
-    await p.evaluate(() => {
+    await p.evaluate(async () => {
       page = 'Metas';
       selectedGoalId = S.goals[0].id;
       goalTab[selectedGoalId] = 'dashboard';
-      quickPeriod(12, true);
+      await quickPeriod(12, true);
     });
     assert.equal(await p.locator('.goal-donut').count(), 1);
     assert.equal(await p.locator('.chart-column').count(), 12);
     await p.getByRole('button', { name: '3 meses', exact: true }).click();
-    assert.equal(await p.locator('.chart-column').count(), 3);
+    await p.waitForFunction(() => document.querySelectorAll('.chart-column').length === 3);
     assert.equal(await p.getByText('Saldo após todas as saídas', { exact: true }).count(), 1);
     await p.evaluate(() => {
       page = 'Cartão';
       render();
       cardForm();
     });
-    assert.ok(await p.locator('#card-theme option').count() >= 14);
+    await p.getByText('Escolher cor do cartão', { exact: true }).click();
+    await p.waitForFunction(() => document.querySelectorAll('#palette-list button[aria-pressed]').length >= 14);
+    await p.getByRole('button', { name: 'Usar Oceano', exact: true }).click();
+    assert.equal(await p.locator('#color-from').inputValue(), '#08285c');
+    await p.locator('.palette-trigger').click();
+    await p.getByRole('button', { name: 'Adicionar predefinição' }).click();
+    await p.locator('#palette-name').fill('Tema de teste');
+    await p.getByRole('button', { name: 'Salvar predefinição' }).click();
+    await p.locator('#palette-editor').waitFor({state:'hidden'});
+    await p.locator('.palette-trigger').click();
+    await p.getByRole('button', { name: 'Editar Tema de teste', exact: true }).click();
+    await p.locator('#palette-name').fill('Tema editado');
+    await p.getByRole('button', { name: 'Salvar predefinição' }).click();
+    await p.locator('#palette-editor').waitFor({state:'hidden'});
+    await p.locator('.palette-trigger').click();
+    p.once('dialog', dialog => dialog.accept());
+    await p.getByRole('button', { name: 'Excluir Tema editado', exact: true }).click();
+    await p.waitForFunction(() => !S.cardPalettes.some(theme => theme.name === 'Tema editado'));
+    await p.evaluate(() => { closeModal(); page = 'Entradas fixas'; render(); });
+    await p.getByRole('button', { name: 'Fechar aviso' }).first().click();
+    await p.evaluate(() => render());
+    assert.equal(await p.locator('#app .notice:visible').count(), 0);
+    assert.equal(await p.locator('.zoom-menu').count(), 0);
+    for (const width of [1100, 1440, 2048]) {
+      await p.setViewportSize({ width, height: 900 });
+      const fits = await p.evaluate(async () => {
+        page = 'Dashboard';
+        await quickPeriod(12, false);
+        const flow = document.querySelector('.dashboard-flow');
+        const left = flow.firstElementChild.getBoundingClientRect();
+        const right = flow.nextElementSibling.getBoundingClientRect();
+        return left.right <= right.left && document.documentElement.scrollWidth <= innerWidth;
+      });
+      assert.ok(fits, 'Colunas sobrepostas ou página larga em ' + width);
+    }
+    checks.push('Predefinições em janela separada, avisos e colunas responsivas');
     await p.evaluate(() => closeModal());
     checks.push('Painel de metas, atalhos de período e opções de gradientes');
+    await p.getByRole('button', { name: '6 meses', exact: true }).click();
+    await p.waitForFunction(() => document.querySelectorAll('.chart-column').length === 6);
+    await p.evaluate(() => window.horizon.lock());
+    await p.waitForSelector('#password');
+    await p.locator('#password').fill(pass);
+    await p.locator('#submit').click();
+    await p.waitForFunction(() => document.querySelectorAll('.chart-column').length === 6);
+    checks.push('Dashboard restaura o período escolhido ao reabrir o cofre');
     assert.deepEqual(errors, []);
     fs.mkdirSync(path.join(root, 'test-results'), { recursive: true });
     fs.writeFileSync(

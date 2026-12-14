@@ -58,11 +58,22 @@ Fechar a janela encerra o aplicativo. Para atualizar uma versão portátil, faç
 
 Nunca publique a pasta de dados ou envie o cofre junto com o app para outra pessoa. Compartilhe apenas o ZIP da distribuição.
 
-## Recursos da versão 1.1.0
+## Recursos da versão 1.1.1
 
 - No Dashboard de Metas, o saldo após todas as saídas soma ao saldo disponível os aportes a receber e desconta as saídas a pagar da meta inteira. O intervalo escolhido nos gráficos controla a análise mensal. O extrato continua mostrando as movimentações confirmadas.
 - Use os botões de 1, 3, 6 ou 12 meses, ou selecione o início e o fim no calendário.
 - Arraste pelos pontinhos para organizar saídas dentro do ciclo, despesas cadastradas e cartões. Também é possível focar os pontinhos e usar as setas do teclado.
-- Edite um cartão pelo lápis para selecionar um gradiente. Escolha as cores e preencha o nome do tema para salvá-lo e usar em outro cartão.
+- Edite um cartão pelo lápis para selecionar um gradiente. Abra Escolher cor do cartão para ver a lista em ordem alfabética. O botão Adicionar predefinição fica abaixo da lista e abre uma janela só para o nome e as duas cores. Use o lápis para editar e o X para excluir.
 - Em Configurações, escolha uma sugestão de banco para preencher o cadastro. As sugestões são recolhidas a partir de três bancos ativos.
 - Em Adicionar despesa, a lixeira exclui o cadastro padrão e preserva seus lançamentos nos meses.
+
+## Ajustes de interface e usabilidade
+
+- O Dashboard começa com 12 meses no primeiro uso e passa a lembrar o último período escolhido. Em Metas, a data de referência fica junto de Editar meta e indica até quando entram as movimentações confirmadas.
+- Todos os textos abaixo dos indicadores usam grafite. Os valores a receber, a pagar e o planejamento original ficam em linhas separadas.
+- Saldos em fundo branco aparecem em verde quando positivos e em vermelho quando negativos. O card Saldo disponível tem fundo azul, com valor branco quando positivo e vermelho claro quando negativo.
+- Os gradientes adicionais e personalizados atualizam a prévia ao serem selecionados. Em Bancos, Padrão e Arquivar aparecem como botões juntos, com o lápis à direita.
+
+- O seletor de cores tem lista rolável e botão fixo para abrir o editor de predefinições. O Dashboard mantém cada coluna dentro do seu espaço em diferentes larguras.
+
+- Dashboard e Metas lembram períodos separadamente. Os atalhos de meses acompanham a data de referência do painel, enquanto a seleção manual guarda os meses escolhidos. O editor de cores tem mais espaço entre campos e ações.

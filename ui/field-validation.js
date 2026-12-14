@@ -68,7 +68,7 @@ document.addEventListener(
 document.addEventListener(
   'blur',
   (e) => {
-    if (e.target.matches('input')) validateInput(e.target, true);
+    if (e.target.matches('input') && (e.target.value || e.target.validity.badInput)) validateInput(e.target, true);
   },
   true
 );

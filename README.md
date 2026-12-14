@@ -12,7 +12,7 @@ Criei o Horizon a partir de uma necessidade do dia a dia: enxergar quanto entra,
 
 ## Quero usar
 
-Baixe o arquivo **Horizon-v1.1.0-windows-x64.zip** na seção **Releases** deste repositório, quando a versão estiver publicada.
+Baixe o arquivo **Horizon-v1.1.1-windows-x64.zip** na seção **Releases** deste repositório, quando a versão estiver publicada.
 
 1. Extraia o ZIP inteiro para uma pasta.
 2. Abra **Horizon.exe**. Não mova apenas o executável.
@@ -37,16 +37,16 @@ Os bancos são etiquetas para organizar pagamentos e separar transferências. N�
 
 Nos aportes, o **total previsto** soma os valores confirmados aos ainda em aberto. O planejamento original fica indicado separadamente, pois um aporte pode ser realizado com valor diferente do previsto.
 
-## Novidades na 1.1.0
+## Novidades na 1.1.1
 
 - Metas com saldo após todas as saídas, entradas e saídas realizadas e previstas, gráfico de progresso e análise mensal.
-- Atalhos de 1, 3, 6 e 12 meses nos painéis, além da seleção pelo calendário com limite de 12 meses.
+- Atalhos de 1, 3, 6 e 12 meses nos painéis, com seleção pelo calendário e restauração da última escolha.
 - Ordenação de saídas, despesas cadastradas e cartões pelos pontinhos, também acessíveis pelas setas do teclado.
 - Temas de cartões em ordem alfabética, com novos gradientes e opção de salvar uma combinação para reutilizar.
 - Sugestões de bancos e lixeira no seletor de despesas. Excluir o cadastro preserva os lançamentos dos meses.
-- Saldos positivos em azul Horizon, negativos em carmim e zerados em grafite.
+- Saldos positivos em verde, negativos em vermelho e zerados em grafite nos cards brancos.
 
-Quem já usa a edição pública pode criar um backup criptografado em Configurações, fechar a versão anterior e abrir a nova com a senha habitual. Consulte as [notas da versão](docs/RELEASE-v1.1.0.md).
+Quem já usa a edição pública pode criar um backup criptografado em Configurações, fechar a versão anterior e abrir a nova com a senha habitual. Consulte as [notas da versão](docs/RELEASE-v1.1.1.md).
 
 ## Telas
 

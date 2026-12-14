@@ -1138,12 +1138,62 @@
       border-color: #b32632;
       outline-color: #b32632;
     }
-  .metric small{display:block}.metric small+small{margin-top:4px}
-.balance-positive{color:#155486}
+
+.metric .metric-caption{display:block;color:#47525e;line-height:1.4}
+.metric .metric-caption+.metric-caption{margin-top:4px}
+.metric.available-metric{background:#154a73;border-color:#154a73}
+.available-metric label,.available-metric .metric-caption,.available-metric strong{color:#fff}
+.available-metric strong.balance-negative{color:#ff9cab}
+.goal-header-actions{align-items:flex-end;flex-wrap:wrap}
+.goal-reference label{display:block;margin:0 0 6px;color:#47525e;font-size:13px}
+.goal-reference .date-control{width:160px}
+.bank-setting-row .bank-action{padding:6px 10px}
+.bank-setting-row .bank-edit{margin-left:8px}
+.zoom-controls{display:flex;gap:6px;align-items:center;justify-content:center;margin:12px 0}
+.zoom-controls button{padding:4px 10px}
+
+.balance-positive{color:#087c50}
 .balance-negative{color:#a32146}
 .chart-bar.pending{background:#6789ab}
 .goal-donut{width:154px;aspect-ratio:1;border-radius:50%;background:conic-gradient(#087f83 var(--progress),#e2e9ed 0);display:grid;place-items:center;margin:24px auto}
 .goal-donut strong{width:74%;aspect-ratio:1;border-radius:50%;background:white;display:grid;place-items:center}
+
+.dashboard-flow{display:grid;gap:18px;align-content:start;min-width:0}
+.dashboard-goal-line{display:grid;grid-template-columns:minmax(0,1fr) minmax(70px,110px) auto;gap:12px;align-items:center}
+.dashboard-goal-line progress{width:100%;margin:0}
+.goal-donut{width:clamp(180px,23vw,265px)}
+.goal-reference label{font-size:12px}
+.chart-bar.due{background:#b76879}
+.chart-legend i.chart-bar{width:9px;height:9px;display:inline-block}
+.dismissible-notice{position:relative;padding-right:42px}
+.notice-dismiss{position:absolute;right:7px;top:5px}
+
+.dashboard-columns,.dashboard-flow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.dashboard-flow{grid-template-columns:minmax(0,1fr)}
+.dashboard-columns > *, .dashboard-flow > *, .chart-scroll{min-width:0;max-width:100%}
+.dashboard-goal-line button{text-align:left}
+@media(max-width:1050px){.dashboard-columns{grid-template-columns:minmax(0,1fr)}}
+.palette-picker{position:relative;margin-top:12px}
+.palette-trigger{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;background:white}
+.palette-trigger::after{content:'▾';color:#547083}
+.palette-options{position:absolute;top:calc(100% + 5px);left:0;right:0;z-index:3;background:white;border:1px solid #cadbe3;border-radius:12px;box-shadow:0 10px 24px #132d4324}
+.palette-list{max-height:min(230px,30vh);overflow:auto;padding:4px 10px}
+.palette-list .item > .spacer{text-align:left;min-width:0}
+.palette-footer{border-top:1px solid #dce7ec;background:white;padding:9px 10px;border-radius:0 0 12px 12px}
+.palette-footer button{width:100%;text-align:left}
+#palette-editor{width:min(520px,calc(100vw - 40px));max-width:none;padding:32px}
+#palette-editor h2{margin:0 0 24px}
+#palette-editor label{display:block;margin:0 0 7px}
+#palette-editor > input{width:100%}
+#palette-editor .gradient-colors{margin-top:22px;gap:18px}
+#palette-editor .gradient-colors input{display:block;width:100%;height:48px;margin-top:7px}
+#palette-editor .actions{margin-top:28px;gap:10px;flex-wrap:wrap}
+@media(max-width:480px){#palette-editor{padding:22px}#palette-editor .gradient-colors{gap:12px}}
+
+.palette-list .item{padding:6px 0}
+.palette-list button[aria-pressed=true]{border-color:#078183;background:#e6f3f2}
+.palette-swatch{width:22px;height:16px;border-radius:4px;display:inline-block;margin-right:8px;vertical-align:middle}
+
 </style>
   <aside>
     <div class="brand">◈ Horizon<small>personal finance</small></div>
@@ -1153,6 +1203,13 @@
   </aside>
   <main id="app"></main>
   <dialog id="modal"></dialog>
+  <dialog id="palette-editor" aria-labelledby="palette-editor-title">
+    <h2 id="palette-editor-title">Adicionar predefinição</h2>
+    <label for="palette-name">Nome</label><input id="palette-name" maxlength="80">
+    <div class="gradient-colors"><label>Cor inicial<input type="color" id="palette-from"></label><label>Cor final<input type="color" id="palette-to"></label></div>
+    <p id="palette-error" class="field-error" role="alert" hidden></p>
+    <div class="actions"><button type="button" onclick="$('#palette-editor').close()">Cancelar</button><button type="button" class="primary" onclick="commitPalette()">Salvar predefinição</button></div>
+  </dialog>
   <div id="toast" hidden class="toast"></div>
   <script src="field-validation.js"></script>
   <script src="expense-deletion.js"></script>
