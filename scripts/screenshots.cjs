@@ -31,7 +31,8 @@ const fs = require('node:fs'),
         rangeEnd = '2026-12';
         if (label === 'Metas') {
           selectedGoalId = S.goals[0].id;
-          goalTab[selectedGoalId] = 'contributions';
+          goalTab[selectedGoalId] = 'dashboard';
+          goalAsOf = '2026-11-30'; goalChartPeriod = ['2026-09', '2027-02'];
         }
         render();
       }, label);

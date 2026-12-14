@@ -47,7 +47,8 @@ module.exports = async (p) => {
   }
   try {
     await setup();
-    await p.evaluate(() => removeExpenseCatalog('routine'));
+    await p.evaluate(() => expenseSearch('2026-11-05'));
+    await p.getByRole('button', { name: 'Excluir cadastro Recorrência A', exact: true }).click();
     assert.ok((await p.locator('#modal').textContent()).includes('Excluir do cadastro padrão'));
     await p.locator('#form button.primary').click();
     await p.waitForFunction(() => !document.querySelector('#modal').open);

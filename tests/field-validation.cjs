@@ -54,7 +54,7 @@ module.exports = async (p) => {
     return { percent: goalPosition(g).percent, color: goalBalanceColor(-1) };
   });
   assert.equal(stats.percent, 0);
-  assert.equal(stats.color, 'negative');
+  assert.equal(stats.color, 'balance-negative');
   checks.push('Objetivo zerado mantém percentual finito e saldo negativo continua válido');
   await p.evaluate(() =>
     modal('Nome <img id="unsafe-marker" src=x>', '<p>Conteúdo de teste</p>', async () => {})

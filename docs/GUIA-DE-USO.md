@@ -57,3 +57,12 @@ As saídas das metas não entram novamente nas despesas gerais: usam os valores 
 Fechar a janela encerra o aplicativo. Para atualizar uma versão portátil, faça backup, feche o Horizon e extraia a nova distribuição em outra pasta. O cofre fica no perfil do Windows, fora da pasta do executável.
 
 Nunca publique a pasta de dados ou envie o cofre junto com o app para outra pessoa. Compartilhe apenas o ZIP da distribuição.
+
+## Recursos da versão 1.1.0
+
+- No Dashboard de Metas, o saldo após todas as saídas soma ao saldo disponível os aportes a receber e desconta as saídas a pagar da meta inteira. O intervalo escolhido nos gráficos controla a análise mensal. O extrato continua mostrando as movimentações confirmadas.
+- Use os botões de 1, 3, 6 ou 12 meses, ou selecione o início e o fim no calendário.
+- Arraste pelos pontinhos para organizar saídas dentro do ciclo, despesas cadastradas e cartões. Também é possível focar os pontinhos e usar as setas do teclado.
+- Edite um cartão pelo lápis para selecionar um gradiente. Escolha as cores e preencha o nome do tema para salvá-lo e usar em outro cartão.
+- Em Configurações, escolha uma sugestão de banco para preencher o cadastro. As sugestões são recolhidas a partir de três bancos ativos.
+- Em Adicionar despesa, a lixeira exclui o cadastro padrão e preserva seus lançamentos nos meses.

@@ -15,7 +15,7 @@ const fs = require('node:fs'),
     overwrite: false,
     prune: true,
     ignore: [
-      /^\/(?:\.git|\.github|tests|scripts|docs|test-results|dist|release|data|dados|backups|tmp)(?:\/|$)/,
+      /^\/(?:\.git|\.github|tests|scripts|docs|test-results|dist(?:-[^/]+)?|release|data|dados|backups|tmp)(?:\/|$)/,
       /\.sqlite(?:\.enc)?$/,
       /\.lnk$/,
       /\.zip$/,

@@ -114,6 +114,25 @@ const root = path.resolve(__dirname, '..'),
     checks.push('Bloqueio e reabertura preservam apenas os dados sintéticos do teste');
     checks.push(...(await require('./expense-deletion.cjs')(p)));
     checks.push(...(await require('./field-validation.cjs')(p)));
+    await p.evaluate(() => {
+      page = 'Metas';
+      selectedGoalId = S.goals[0].id;
+      goalTab[selectedGoalId] = 'dashboard';
+      quickPeriod(12, true);
+    });
+    assert.equal(await p.locator('.goal-donut').count(), 1);
+    assert.equal(await p.locator('.chart-column').count(), 12);
+    await p.getByRole('button', { name: '3 meses', exact: true }).click();
+    assert.equal(await p.locator('.chart-column').count(), 3);
+    assert.equal(await p.getByText('Saldo após todas as saídas', { exact: true }).count(), 1);
+    await p.evaluate(() => {
+      page = 'Cartão';
+      render();
+      cardForm();
+    });
+    assert.ok(await p.locator('#card-theme option').count() >= 14);
+    await p.evaluate(() => closeModal());
+    checks.push('Painel de metas, atalhos de período e opções de gradientes');
     assert.deepEqual(errors, []);
     fs.mkdirSync(path.join(root, 'test-results'), { recursive: true });
     fs.writeFileSync(
